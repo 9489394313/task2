@@ -112,14 +112,21 @@ mae_lstm = mean_absolute_error(y_test,pred_lstm)
 # 6. SARIMAX Benchmark
 # ==============================
 
-sarimax = SARIMAX(data["target"][:split],
-                  exog=data.drop("target",axis=1)[:split],
-                  order=(2,1,2),
-                  seasonal_order=(1,1,1,24))
-sarimax_fit = sarimax.fit(disp=False)
+sarimax = SARIMAX(
+    data["target"][:split],
+    exog=data.drop("target",axis=1)[:split],
+    order=(1,1,1),
+    seasonal_order=(1,1,0,24),
+    enforce_stationarity=False,
+    enforce_invertibility=False
+)
 
-forecast = sarimax_fit.forecast(len(y_test),
-            exog=data.drop("target",axis=1)[split:])
+sarimax_fit = sarimax.fit(method="powell", disp=False)
+
+forecast = sarimax_fit.forecast(
+    len(y_test),
+    exog=data.drop("target",axis=1)[split:]
+)
 
 rmse_sarima = np.sqrt(mean_squared_error(
     data["target"][split:split+len(forecast)],
@@ -134,11 +141,13 @@ mae_sarima = mean_absolute_error(
 # 7. SHAP Explainability
 # ==============================
 
-background = X_train[np.random.choice(X_train.shape[0], 100, replace=False)]
-explainer = shap.DeepExplainer(model, background)
-shap_values = explainer.shap_values(X_test[:50])[0]
+# Use GradientExplainer instead of DeepExplainer (TF2 compatible)
+explainer = shap.GradientExplainer(model, X_train[:200])
 
-importance = np.mean(np.abs(shap_values), axis=(0,1))
+shap_values = explainer.shap_values(X_test[:50])
+
+# Aggregate importance across time and samples
+importance = np.mean(np.abs(shap_values[0]), axis=(0,1))
 features = data.columns
 
 importance_df = pd.DataFrame({
