@@ -2,7 +2,7 @@
 FINAL PROJECT SUBMISSION
 Advanced Multivariate Time Series Forecasting with LSTM + SHAP + SARIMAX
 
-Author: Ajay
+Author: Harini
 """
 
 # ==============================
