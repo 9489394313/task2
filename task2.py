@@ -123,10 +123,13 @@ sarimax = SARIMAX(
 
 sarimax_fit = sarimax.fit(method="powell", disp=False)
 
+sarimax_steps = len(data) - split
+
 forecast = sarimax_fit.forecast(
-    len(y_test),
-    exog=data.drop("target",axis=1)[split:]
+    sarimax_steps,
+    exog=data.drop("target",axis=1)[split:split+sarimax_steps]
 )
+
 
 rmse_sarima = np.sqrt(mean_squared_error(
     data["target"][split:split+len(forecast)],
@@ -138,22 +141,28 @@ mae_sarima = mean_absolute_error(
 )
 
 # ==============================
-# 7. SHAP Explainability
+# 7. SHAP Explainability (Unbreakable)
 # ==============================
 
-# Use GradientExplainer instead of DeepExplainer (TF2 compatible)
 explainer = shap.GradientExplainer(model, X_train[:200])
+shap_values = explainer.shap_values(X_test[:50])[0]
 
-shap_values = explainer.shap_values(X_test[:50])
+# Force correct axes: (samples, timesteps, features)
+if shap_values.ndim == 3:
+    # average over samples and time
+    importance = np.mean(np.abs(shap_values), axis=(0,1))
+else:
+    # fallback safety
+    importance = np.mean(np.abs(shap_values), axis=0)
 
-# Aggregate importance across time and samples
-importance = np.mean(np.abs(shap_values[0]), axis=(0,1))
-features = data.columns
+# Ensure perfect length match
+importance = importance[:len(data.columns)]
 
 importance_df = pd.DataFrame({
-    "Feature": features,
-    "SHAP Importance": importance
+    "Feature": data.columns.tolist(),
+    "SHAP Importance": importance.tolist()
 }).sort_values("SHAP Importance", ascending=False)
+
 
 # ==============================
 # 8. Results Table
